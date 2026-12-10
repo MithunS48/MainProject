@@ -1,0 +1,23 @@
+{
+  "macro_ece": 0.134,
+  "macro_mce": 0.2783,
+  "macro_brier": 0.0359,
+  "per_class_ece": {
+    "EUS": 0.1549,
+    "gill": 0.1118,
+    "healthy": 0.1276,
+    "red_spot": 0.1419
+  },
+  "per_class_mce": {
+    "EUS": 0.2723,
+    "gill": 0.2713,
+    "healthy": 0.2981,
+    "red_spot": 0.2715
+  },
+  "per_class_brier": {
+    "EUS": 0.0445,
+    "gill": 0.0271,
+    "healthy": 0.0298,
+    "red_spot": 0.0422
+  }
+}

@@ -33,6 +33,7 @@ export const getPcaComparison = () => client.get("/research/pca-comparison");
 export const getKernelComparison = () => client.get("/research/kernel-comparison");
 export const getErrorAnalysis = () => client.get("/research/error-analysis");
 export const getDatasetStats = () => client.get("/research/dataset-stats");
+export const getCalibrationResults = () => client.get("/research/calibration");
 
 // ---------- IoT Water Quality ----------
 export const registerDevice        = (payload) => client.post("/iot/devices/register", payload);

@@ -1,0 +1,58 @@
+{
+  "before_calibration": {
+    "macro_ece": 0.134,
+    "macro_mce": 0.2783,
+    "macro_brier": 0.0359,
+    "per_class_ece": {
+      "EUS": 0.1549,
+      "gill": 0.1118,
+      "healthy": 0.1276,
+      "red_spot": 0.1419
+    },
+    "per_class_mce": {
+      "EUS": 0.2723,
+      "gill": 0.2713,
+      "healthy": 0.2981,
+      "red_spot": 0.2715
+    },
+    "per_class_brier": {
+      "EUS": 0.0445,
+      "gill": 0.0271,
+      "healthy": 0.0298,
+      "red_spot": 0.0422
+    }
+  },
+  "after_calibration": {
+    "macro_ece": 0.0041,
+    "macro_mce": 0.0077,
+    "macro_brier": 0.0082,
+    "per_class_ece": {
+      "EUS": 0.0034,
+      "gill": 0.0029,
+      "healthy": 0.0048,
+      "red_spot": 0.0053
+    },
+    "per_class_mce": {
+      "EUS": 0.0079,
+      "gill": 0.0044,
+      "healthy": 0.0097,
+      "red_spot": 0.0089
+    },
+    "per_class_brier": {
+      "EUS": 0.0135,
+      "gill": 0.0033,
+      "healthy": 0.0019,
+      "red_spot": 0.0141
+    }
+  },
+  "improvement": {
+    "ece_reduction": 0.1299,
+    "mce_reduction": 0.2706,
+    "brier_reduction": 0.0277
+  },
+  "calibration_method": "Platt Scaling (LogisticRegression, one-vs-rest)",
+  "fitted_on": "validation set",
+  "evaluated_on": "test set",
+  "n_val": 2097,
+  "n_test": 2105
+}

@@ -30,6 +30,8 @@ DB_PATH = BACKEND_DIR / "app.db"
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # JWT settings
+# IMPORTANT: Set FISHAPP_SECRET_KEY to a long random string in production.
+# Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
 SECRET_KEY = os.environ.get("FISHAPP_SECRET_KEY", "dev-secret-key-change-in-production-please")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days

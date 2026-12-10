@@ -110,6 +110,12 @@ def health_check():
 
 @app.on_event("startup")
 async def startup_event():
+    from app.core.config import SECRET_KEY, ADMIN_INVITE_CODE
+    if SECRET_KEY == "dev-secret-key-change-in-production-please":
+        print("\n⚠️  WARNING: Running with the default dev SECRET_KEY. Set FISHAPP_SECRET_KEY in production!\n")
+    if ADMIN_INVITE_CODE == "AQUASCAN-ADMIN-2026":
+        print("⚠️  WARNING: Running with the default ADMIN_INVITE_CODE. Set FISHAPP_ADMIN_INVITE_CODE in production!\n")
+
     print("\nPreloading ML models (MobileNetV2 + ConvNeXt + SVM)...")
     try:
         from app.core.inference import preload_models

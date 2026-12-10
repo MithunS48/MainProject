@@ -203,7 +203,7 @@ export default function FarmerDashboard() {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-slate-900 truncate">{info.name}</div>
-                    <div className="text-xs text-slate-400">{formatDateTime(p.created_at)}</div>
+                    <div className="text-xs text-slate-500">{formatDateTime(p.created_at)}</div>
                   </div>
                   <div
                     className={`text-sm font-semibold shrink-0 ${

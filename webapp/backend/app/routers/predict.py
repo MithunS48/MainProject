@@ -140,7 +140,9 @@ async def predict_image(
     db.commit()
     db.refresh(prediction)
 
-    return _prediction_to_out(prediction)
+    out = _prediction_to_out(prediction)
+    out.calibrated = result.get("calibrated", False)
+    return out
 
 
 @router.get("/predictions", response_model=PaginatedPredictions)

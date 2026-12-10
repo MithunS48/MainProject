@@ -118,9 +118,7 @@ export default function LoginPage() {
           </p>
         </form>
 
-        <div className="mt-6 text-center text-xs text-slate-500 glass-card rounded-xl p-3">
-          Demo admin account: <span className="text-slate-700 font-medium">admin@aquascan.ai</span> / <span className="text-slate-700 font-medium">Admin@123</span>
-        </div>
+
       </motion.div>
     </div>
   );

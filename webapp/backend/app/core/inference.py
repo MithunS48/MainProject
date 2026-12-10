@@ -19,18 +19,19 @@ from app.core.config import RESULTS_DIR, SRC_DIR
 # Make the existing src/ package importable, exactly like app.py already does.
 sys.path.insert(0, str(SRC_DIR))
 
-import predict as _predict_module  # existing, untouched src/predict.py
+import predict as _predict_module  # existing src/predict.py (now calibration-aware)
 
 CLASS_NAMES = _predict_module.CLASS_NAMES
 CLASS_LABELS = _predict_module.CLASS_LABELS
 CLASS_DESCRIPTIONS = _predict_module.CLASS_DESCRIPTIONS
 
 MOBILENET_MODEL_PATH = _predict_module.MOBILENET_MODEL_PATH
-CONVNEXT_MODEL_PATH = _predict_module.CONVNEXT_MODEL_PATH
-SVM_MODEL_PATH = _predict_module.SVM_MODEL_PATH
+CONVNEXT_MODEL_PATH  = _predict_module.CONVNEXT_MODEL_PATH
+SVM_MODEL_PATH       = _predict_module.SVM_MODEL_PATH
+CALIBRATORS_PATH     = _predict_module.CALIBRATORS_PATH
 
-_svm_lock = threading.Lock()
-_svm_estimator = None  # the unwrapped sklearn SVC
+_svm_lock      = threading.Lock()
+_svm_estimator = None   # the unwrapped sklearn SVC
 
 # ── Confidence threshold below which we reject the prediction ─────────────────
 # If the SVM is not confident enough, the image is likely not a fish.
@@ -229,7 +230,7 @@ def _load_svm_estimator():
 
 
 def preload_models():
-    """Warm up all three model components at server startup."""
+    """Warm up all model components (including calibrators) at server startup."""
     availability = check_model_availability()
     if not availability["ready"]:
         print("\n[inference] WARNING — required model files are missing:")
@@ -241,19 +242,26 @@ def preload_models():
     _predict_module.load_mobilenet_extractor()
     _predict_module.load_convnext_extractor()
     _load_svm_estimator()
+    # Load calibrators — non-fatal if not yet generated
+    _predict_module.load_calibrators()
     print("[inference] All models loaded successfully.")
     return availability
 
 
 def run_prediction(image_path: str) -> dict:
     """
-    Run the real end-to-end pipeline:
-       image -> validate -> MobileNetV2 (1280-d) + ConvNeXt (768-d)
-             -> concat (2048-d) -> Polynomial SVM -> class + probabilities
+    Run the full end-to-end pipeline:
+       image → validate → MobileNetV2 (1280-d) + ConvNeXt (768-d)
+             → concat (2048-d) → Polynomial SVM
+             → Platt calibration (if available) → class + probabilities
+
+    The returned confidence scores are CALIBRATED probabilities when
+    platt_calibrators.joblib exists (run src/calibrate_svm.py once).
+    Falls back to softmax over SVM decision scores otherwise.
 
     Raises:
-        InvalidImageError       — if the image is not a valid fish photo
-        ModelNotAvailableError  — if trained model files are missing
+        InvalidImageError       — image is not a valid fish photo
+        ModelNotAvailableError  — trained model files are missing
     """
     # ── Step 1: Fast pre-model image validation ──────────────────────────────
     validate_fish_image(image_path)
@@ -272,46 +280,50 @@ def run_prediction(image_path: str) -> dict:
     t_preprocess = time.time() - t0
 
     t0 = time.time()
-    mob_ext = _predict_module.load_mobilenet_extractor()
+    mob_ext   = _predict_module.load_mobilenet_extractor()
     mob_feats = mob_ext(image_array, training=False).numpy()
     t_mobilenet = time.time() - t0
 
     t0 = time.time()
-    cx_ext = _predict_module.load_convnext_extractor()
+    cx_ext   = _predict_module.load_convnext_extractor()
     cx_feats = cx_ext(image_array, training=False).numpy()
     t_convnext = time.time() - t0
 
     t0 = time.time()
-    fused = np.concatenate([mob_feats, cx_feats], axis=1)  # (1, 2048)
+    fused = np.concatenate([mob_feats, cx_feats], axis=1)   # (1, 2048)
     t_fusion = time.time() - t0
 
     t0 = time.time()
-    svm = _load_svm_estimator()
-    predicted_idx = int(svm.predict(fused)[0])
-    decision_scores = svm.decision_function(fused)[0]
-    exp_scores = np.exp(decision_scores - np.max(decision_scores))
-    probabilities = exp_scores / exp_scores.sum()
+    svm             = _load_svm_estimator()
+    predicted_idx   = int(svm.predict(fused)[0])
+    decision_scores = svm.decision_function(fused)[0]       # (NUM_CLASSES,)
+
+    # ── Calibrated or softmax probabilities ──────────────────────────────────
+    probabilities, is_calibrated = _predict_module.compute_probabilities(
+        svm, decision_scores
+    )
     t_svm = time.time() - t0
 
     predicted_class = CLASS_NAMES[predicted_idx]
-    confidence = float(probabilities[predicted_idx])
+    confidence      = float(probabilities[predicted_idx])
 
     result = {
-        "predicted_class": predicted_class,
-        "predicted_label": CLASS_LABELS[predicted_class],
-        "description": CLASS_DESCRIPTIONS[predicted_class],
-        "confidence": round(confidence, 4),
-        "confidence_pct": round(confidence * 100, 2),
-        "all_scores": {
+        "predicted_class"  : predicted_class,
+        "predicted_label"  : CLASS_LABELS[predicted_class],
+        "description"      : CLASS_DESCRIPTIONS[predicted_class],
+        "confidence"       : round(confidence, 4),
+        "confidence_pct"   : round(confidence * 100, 2),
+        "calibrated"       : is_calibrated,
+        "all_scores"       : {
             CLASS_NAMES[i]: round(float(probabilities[i]), 4)
             for i in range(len(CLASS_NAMES))
         },
         "timing_ms": {
-            "preprocess": round(t_preprocess * 1000, 1),
-            "mobilenet_extraction": round(t_mobilenet * 1000, 1),
-            "convnext_extraction": round(t_convnext * 1000, 1),
-            "feature_fusion": round(t_fusion * 1000, 1),
-            "svm_inference": round(t_svm * 1000, 1),
+            "preprocess"           : round(t_preprocess * 1000, 1),
+            "mobilenet_extraction" : round(t_mobilenet  * 1000, 1),
+            "convnext_extraction"  : round(t_convnext   * 1000, 1),
+            "feature_fusion"       : round(t_fusion     * 1000, 1),
+            "svm_inference"        : round(t_svm        * 1000, 1),
         },
     }
 

@@ -96,6 +96,7 @@ class PredictionOut(BaseModel):
     status: str
     error_message: Optional[str] = None
     created_at: datetime
+    calibrated: bool = False          # True when Platt calibration was applied
 
     class Config:
         from_attributes = True

@@ -115,7 +115,7 @@ function InfoColumn({ icon: Icon, title, items, accent }) {
       </h4>
       <ul className="space-y-1.5">
         {items?.map((item) => (
-          <li key={item} className="text-sm text-slate-500 leading-relaxed">
+          <li key={item} className="text-sm text-slate-700 leading-relaxed">
             • {item}
           </li>
         ))}

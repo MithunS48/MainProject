@@ -1,9 +1,11 @@
-"""
+﻿"""
 predict.py
 -----------
 Inference pipeline for a single fish image.
 
-Final model: MobileNetV2 + ConvNeXt features → Polynomial SVM
+Final model: MobileNetV2 + ConvNeXt features â†’ Polynomial SVM
+             with Platt Scaling calibration
+
 Accuracy: 98.29%  |  AUC: 0.9989
 
 Usage:
@@ -29,6 +31,7 @@ MOBILENET_MODEL_PATH = RESULTS_DIR / "MobileNetV2" / "model" / "mobilenetv2_best
 CONVNEXT_MODEL_PATH  = RESULTS_DIR / "ConvNeXt"    / "model" / "convnext_best.keras"
 CONVNEXT_WEIGHTS     = RESULTS_DIR / "ConvNeXt"    / "model" / "extracted" / "model.weights.h5"
 SVM_MODEL_PATH       = RESULTS_DIR / "final" / "final_model" / "mobilenetv2_convnext_polynomial_svm.joblib"
+CALIBRATORS_PATH     = RESULTS_DIR / "final" / "final_model" / "platt_calibrators.joblib"
 
 CLASS_NAMES = ["EUS", "gill", "healthy", "red_spot"]
 CLASS_LABELS = {
@@ -38,10 +41,10 @@ CLASS_LABELS = {
     "red_spot" : "Red Spot Disease",
 }
 CLASS_DESCRIPTIONS = {
-    "EUS"      : "Epizootic Ulcerative Syndrome — a serious fungal disease causing deep ulcers.",
-    "gill"     : "Gill Disease — affects the gills causing respiratory distress.",
+    "EUS"      : "Epizootic Ulcerative Syndrome â€” a serious fungal disease causing deep ulcers.",
+    "gill"     : "Gill Disease â€” affects the gills causing respiratory distress.",
     "healthy"  : "No disease detected. The fish appears healthy.",
-    "red_spot" : "Red Spot Disease — bacterial infection causing hemorrhagic spots.",
+    "red_spot" : "Red Spot Disease â€” bacterial infection causing hemorrhagic spots.",
 }
 
 IMG_SIZE = (224, 224)
@@ -55,6 +58,7 @@ NUM_CLASSES = len(CLASS_NAMES)
 _mobilenet_extractor = None
 _convnext_extractor  = None
 _svm_model           = None
+_calibrators         = None   # Platt calibrators
 
 
 def load_mobilenet_extractor():
@@ -69,7 +73,7 @@ def load_mobilenet_extractor():
             outputs=full_model.get_layer("global_average_pooling").output,
             name="MobileNetV2_Extractor"
         )
-        print(f"  MobileNetV2 loaded — feature dim: {_mobilenet_extractor.output.shape[-1]}")
+        print(f"  MobileNetV2 loaded â€” feature dim: {_mobilenet_extractor.output.shape[-1]}")
     return _mobilenet_extractor
 
 
@@ -117,7 +121,7 @@ def load_convnext_extractor():
             outputs=full_model.get_layer("global_average_pooling").output,
             name="ConvNeXt_Extractor"
         )
-        print(f"  ConvNeXt loaded — feature dim: {_convnext_extractor.output.shape[-1]}")
+        print(f"  ConvNeXt loaded â€” feature dim: {_convnext_extractor.output.shape[-1]}")
     return _convnext_extractor
 
 
@@ -128,6 +132,69 @@ def load_svm():
         _svm_model = joblib.load(str(SVM_MODEL_PATH))
         print("  SVM loaded")
     return _svm_model
+
+
+def load_calibrators():
+    """
+    Load Platt calibrators.
+    Returns the calibrators dict or None if the file doesn't exist yet
+    (falls back to softmax in that case).
+    Run src/calibrate_svm.py once to generate the file.
+    """
+    global _calibrators
+    if _calibrators is None:
+        if CALIBRATORS_PATH.exists():
+            _calibrators = joblib.load(str(CALIBRATORS_PATH))
+            print("  Platt calibrators loaded.")
+        else:
+            print("  WARNING: Platt calibrators not found. "
+                  "Run src/calibrate_svm.py to generate them. "
+                  "Falling back to softmax probabilities.")
+            _calibrators = {}   # empty dict signals fallback
+    return _calibrators
+
+
+# ============================================================
+# PROBABILITY COMPUTATION
+# ============================================================
+
+def _softmax(scores: np.ndarray) -> np.ndarray:
+    """Softmax over a 1-D score array â€” the uncalibrated baseline."""
+    e = np.exp(scores - np.max(scores))
+    return e / e.sum()
+
+
+def _apply_platt(svm, calibrators: dict, decision_scores: np.ndarray) -> np.ndarray:
+    """
+    Apply one Platt calibrator per class (one-vs-rest) and re-normalise.
+    decision_scores: shape (NUM_CLASSES,)
+    Returns: shape (NUM_CLASSES,) calibrated probabilities summing to 1.
+    """
+    cal_probs = np.zeros(NUM_CLASSES, dtype=np.float64)
+    for i, cls in enumerate(CLASS_NAMES):
+        score_i = np.array([[decision_scores[i]]])
+        cal_probs[i] = calibrators[cls].predict_proba(score_i)[0, 1]
+
+    # Re-normalise
+    total = cal_probs.sum()
+    if total > 0:
+        cal_probs /= total
+    return cal_probs
+
+
+def compute_probabilities(svm, decision_scores: np.ndarray) -> tuple[np.ndarray, bool]:
+    """
+    Return (probabilities, is_calibrated).
+    Uses Platt calibration if calibrators are available, else softmax.
+    decision_scores: shape (NUM_CLASSES,)
+    """
+    calibrators = load_calibrators()
+    if calibrators:  # non-empty dict = calibrators loaded
+        probs = _apply_platt(svm, calibrators, decision_scores)
+        return probs, True
+    else:
+        probs = _softmax(decision_scores)
+        return probs, False
 
 
 # ============================================================
@@ -179,7 +246,8 @@ def predict(image_path: str) -> dict:
 
     Returns:
         dict with predicted_class, label, description,
-        confidence_scores per class
+        confidence (calibrated if calibrators are available),
+        confidence_scores per class, and calibration_applied flag.
     """
     # Load and preprocess
     image_array = preprocess_image(image_path)
@@ -189,26 +257,26 @@ def predict(image_path: str) -> dict:
 
     # SVM prediction
     svm = load_svm()
-    predicted_idx    = svm.predict(features)[0]
-    decision_scores  = svm.decision_function(features)[0]
+    predicted_idx   = svm.predict(features)[0]
+    decision_scores = svm.decision_function(features)[0]  # (NUM_CLASSES,)
 
-    # Convert decision scores to pseudo-probabilities via softmax
-    exp_scores   = np.exp(decision_scores - np.max(decision_scores))
-    probabilities = exp_scores / exp_scores.sum()
+    # Probabilities â€” calibrated if platt_calibrators.joblib exists
+    probabilities, is_calibrated = compute_probabilities(svm, decision_scores)
 
     predicted_class = CLASS_NAMES[predicted_idx]
     confidence      = float(probabilities[predicted_idx])
 
     return {
-        "predicted_class"  : predicted_class,
-        "predicted_label"  : CLASS_LABELS[predicted_class],
-        "description"      : CLASS_DESCRIPTIONS[predicted_class],
-        "confidence"       : round(confidence, 4),
-        "confidence_pct"   : round(confidence * 100, 2),
-        "all_scores"       : {
+        "predicted_class"    : predicted_class,
+        "predicted_label"    : CLASS_LABELS[predicted_class],
+        "description"        : CLASS_DESCRIPTIONS[predicted_class],
+        "confidence"         : round(confidence, 4),
+        "confidence_pct"     : round(confidence * 100, 2),
+        "calibrated"         : is_calibrated,
+        "all_scores"         : {
             CLASS_NAMES[i]: round(float(probabilities[i]), 4)
             for i in range(NUM_CLASSES)
-        }
+        },
     }
 
 
@@ -218,7 +286,7 @@ def predict(image_path: str) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Fish Disease Classifier — Predict from image"
+        description="Fish Disease Classifier â€” Predict from image"
     )
     parser.add_argument(
         "--image", "-i",
@@ -239,9 +307,10 @@ if __name__ == "__main__":
     print("=" * 55)
     print(f"Class       : {result['predicted_class']}")
     print(f"Label       : {result['predicted_label']}")
-    print(f"Confidence  : {result['confidence_pct']}%")
+    print(f"Confidence  : {result['confidence_pct']}%  "
+          f"({'calibrated' if result['calibrated'] else 'softmax â€” run calibrate_svm.py'})")
     print(f"Description : {result['description']}")
     print("\nAll class scores:")
     for cls, score in result["all_scores"].items():
-        bar = "█" * int(score * 30)
+        bar = "â–ˆ" * int(score * 30)
         print(f"  {cls:<12} {score:.4f}  {bar}")

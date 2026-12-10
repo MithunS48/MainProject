@@ -201,11 +201,11 @@ export default function PredictionHistory3D() {
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
-                  <BarChart3 className="w-5 h-5 text-slate-800" />
+                  <BarChart3 className="w-5 h-5 text-white" />
                 </div>
                 Prediction History
               </h1>
-              <p className="text-slate-500 mt-1 text-sm">
+              <p className="text-slate-600 mt-1 text-sm">
                 Review, search, and filter all your past fish disease analyses.
               </p>
             </div>
@@ -264,20 +264,20 @@ export default function PredictionHistory3D() {
           style={{ background: "rgba(255,255,255,0.92)" }}
         >
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-500/50" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               value={search}
               onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               placeholder="Search by diagnosis..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-sky-100/60 border border-sky-200 text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-cyan-500/50 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-sky-400 transition-colors"
             />
           </div>
           <div className="relative">
-            <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-500/50 pointer-events-none" />
+            <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <select
               value={disease}
               onChange={(e) => { setPage(1); setDisease(e.target.value); }}
-              className="pl-10 pr-4 py-2.5 rounded-xl bg-sky-100/60 border border-sky-200 text-slate-800 text-sm focus:outline-none focus:border-cyan-500/50 appearance-none cursor-pointer sm:w-44"
+              className="pl-10 pr-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-slate-800 text-sm focus:outline-none focus:border-sky-400 appearance-none cursor-pointer sm:w-44"
             >
               <option value="all">All Diagnoses</option>
               {DISEASE_ORDER.map((k) => (
@@ -286,11 +286,11 @@ export default function PredictionHistory3D() {
             </select>
           </div>
           <div className="relative">
-            <ArrowUpDown className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-500/50 pointer-events-none" />
+            <ArrowUpDown className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="pl-10 pr-4 py-2.5 rounded-xl bg-sky-100/60 border border-sky-200 text-slate-800 text-sm focus:outline-none focus:border-cyan-500/50 appearance-none cursor-pointer sm:w-44"
+              className="pl-10 pr-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-slate-800 text-sm focus:outline-none focus:border-sky-400 appearance-none cursor-pointer sm:w-44"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -340,7 +340,7 @@ export default function PredictionHistory3D() {
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: idx * 0.04 }}
-                        className="border-b border-cyan-900/20 hover:bg-cyan-950/30 transition-colors cursor-pointer"
+                        className="border-b border-slate-100 hover:bg-sky-50 transition-colors cursor-pointer"
                         onClick={() => setSelected(p)}
                       >
                         <td className="px-5 py-3">
@@ -354,19 +354,19 @@ export default function PredictionHistory3D() {
                         <td className="px-5 py-3">
                           <span
                             className="text-sm font-semibold"
-                            style={{ color: info.isHealthy ? "#00ff88" : "#ff6b35" }}
+                            style={{ color: info.isHealthy ? "#16a34a" : "#ea580c" }}
                           >
                             {p.confidence_pct}%
                           </span>
                         </td>
-                        <td className="px-5 py-3 text-sm text-slate-500">{formatDateTime(p.created_at)}</td>
+                        <td className="px-5 py-3 text-sm text-slate-600">{formatDateTime(p.created_at)}</td>
                         <td className="px-5 py-3">
                           <StatusBadge3D status={p.status} />
                         </td>
                         <td className="px-5 py-3 text-right">
                           <button
                             onClick={(e) => { e.stopPropagation(); setSelected(p); }}
-                            className="text-cyan-400 hover:text-cyan-300 text-sm font-medium inline-flex items-center gap-1 transition-colors"
+                            className="text-sky-600 hover:text-sky-800 text-sm font-medium inline-flex items-center gap-1 transition-colors"
                           >
                             <Eye className="w-4 h-4" /> View
                           </button>
@@ -387,7 +387,7 @@ export default function PredictionHistory3D() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.05 }}
-                      className="p-4 flex items-center gap-3 hover:bg-cyan-950/30 transition-colors"
+                      className="p-4 flex items-center gap-3 hover:bg-sky-50 transition-colors"
                       onClick={() => setSelected(p)}
                     >
                       <img
@@ -397,12 +397,12 @@ export default function PredictionHistory3D() {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-slate-800 truncate">{info.name}</div>
-                        <div className="text-xs text-slate-400">{formatDateTime(p.created_at)}</div>
+                        <div className="text-xs text-slate-500">{formatDateTime(p.created_at)}</div>
                         <StatusBadge3D status={p.status} className="mt-1" />
                       </div>
                       <div
                         className="text-sm font-semibold shrink-0"
-                        style={{ color: info.isHealthy ? "#00ff88" : "#ff6b35" }}
+                        style={{ color: info.isHealthy ? "#16a34a" : "#ea580c" }}
                       >
                         {p.confidence_pct}%
                       </div>
@@ -417,7 +417,7 @@ export default function PredictionHistory3D() {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-400">
+            <span className="text-sm text-slate-600">
               Page {page} of {totalPages} · {total} total
             </span>
             <div className="flex gap-2">
@@ -454,13 +454,13 @@ export default function PredictionHistory3D() {
 function StatusBadge3D({ status, className = "" }) {
   if (status === "success") {
     return (
-      <span className={`inline-flex items-center gap-1 text-xs font-semibold text-green-400 ${className}`}>
+      <span className={`inline-flex items-center gap-1 text-xs font-semibold text-green-700 ${className}`}>
         <CheckCircle2 className="w-3.5 h-3.5" /> Success
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-semibold text-orange-400 ${className}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-semibold text-orange-600 ${className}`}>
       <AlertTriangle className="w-3.5 h-3.5" /> Error
     </span>
   );
@@ -544,16 +544,16 @@ function DetailModal3D({ prediction, onClose }) {
                 return (
                   <div key={cls}>
                     <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-500">{d.shortName}</span>
+                      <span className="text-slate-600">{d.shortName}</span>
                       <span className="text-slate-800 font-medium">{(score * 100).toFixed(1)}%</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-sky-100 overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${score * 100}%` }}
                         transition={{ duration: 0.8 }}
                         className="h-full rounded-full"
-                        style={{ background: isSelected ? accentColor : "#1e3a5f" }}
+                        style={{ background: isSelected ? accentColor : "#cbd5e1" }}
                       />
                     </div>
                   </div>
